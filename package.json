@@ -1,0 +1,36 @@
+{
+  "name": "rot-auto-miner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Multi-wallet auto-miner for $ROT (brainrot.dog). HD-derived children, EIP-7702 self-delegation, mint via brainrot MCP relayer.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.18"
+  },
+  "bin": {
+    "rot-miner": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node --no-warnings=ExperimentalWarning --loader ts-node/esm src/cli.ts",
+    "mine": "npm run start -- run",
+    "status": "npm run start -- status",
+    "init": "npm run start -- init",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "verify": "npm run typecheck && npm run build"
+  },
+  "dependencies": {
+    "viem": "^2.21.54",
+    "@scure/bip32": "^1.5.0",
+    "@scure/bip39": "^1.4.0",
+    "dotenv": "^16.4.5",
+    "yargs": "^17.7.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/yargs": "^17.0.33",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.6.3"
+  }
+}
