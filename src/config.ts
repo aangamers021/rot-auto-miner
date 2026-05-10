@@ -6,6 +6,10 @@ function req(key: string): string {
   if (v === undefined || v === '') throw new Error(`Missing required env var: ${key}`);
   return v;
 }
+function reqOneOf(...keys: string[]): void {
+  const found = keys.find((k) => process.env[k] !== undefined && process.env[k] !== '');
+  if (!found) throw new Error(`Missing required env var: one of [${keys.join(', ')}]`);
+}
 function optStr(key: string, fallback: string): string {
   const v = process.env[key];
   return v === undefined || v === '' ? fallback : v;
@@ -53,6 +57,7 @@ export interface Config {
   mcpUrl: string;
   mcpTimeoutSec: number;
   mnemonic: string;
+  privateKey: string;
   numWallets: number;
   walletStartIndex: number;
   funderFromMnemonic: boolean;
@@ -70,6 +75,7 @@ let cached: Config | null = null;
 
 export function getConfig(): Config {
   if (cached) return cached;
+  reqOneOf('MNEMONIC', 'PRIVATE_KEY');
   cached = {
     chainId: numEnv('CHAIN_ID', DEFAULTS.chainId),
     rpcUrls: req('RPC_URL').split(',').map((s) => s.trim()).filter(Boolean),
@@ -77,7 +83,8 @@ export function getConfig(): Config {
     delegateAddress: addrEnv('DELEGATE_ADDRESS', DEFAULTS.delegateAddress),
     mcpUrl: optStr('MCP_URL', DEFAULTS.mcpUrl),
     mcpTimeoutSec: numEnv('MCP_TIMEOUT_SEC', 180),
-    mnemonic: req('MNEMONIC'),
+    mnemonic: optStr('MNEMONIC', ''),
+    privateKey: optStr('PRIVATE_KEY', ''),
     numWallets: numEnv('NUM_WALLETS', 1),
     walletStartIndex: numEnv('WALLET_START_INDEX', 0),
     funderFromMnemonic: boolEnv('FUNDER_FROM_MNEMONIC', true),

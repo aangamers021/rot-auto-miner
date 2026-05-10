@@ -37,26 +37,46 @@ batch_mint    { address, count: 1..10 }→ mint N slots in one tx
 
 ## Quick start
 
+### Mode A: import a private key (single wallet)
+
+Simplest case — one existing wallet does everything (funder + minter). Perfect when you just want to mint with your own EOA.
+
 ```sh
-# 1. install
 npm install
-
-# 2. scaffold a fresh mnemonic (or paste an existing one)
-npm run start -- init --words 12 --count 5
-
-# 3. copy .env.example to .env and fill in
 cp .env.example .env
-# - MNEMONIC:        the 12/24 words printed above
-# - RPC_URL:         Ethereum mainnet (NOT Base/L2) — CHAIN_ID=1 is pinned
-# - NUM_WALLETS:     how many children to run (child[0] is the funder by default)
-# - DRY_RUN:         start with true to see the plan without spending gas
-
-# 4. check status (free, no tx)
+# edit .env:
+#   PRIVATE_KEY=0xYourKeyHere    ← this line alone is enough
+#   RPC_URL=...
+#   DRY_RUN=true                  ← flip to false after dry-run check
 npm run start -- status
-
-# 5. flip DRY_RUN=false in .env, then run the full pipeline
+npm run start -- run              # dry-run first
+# flip DRY_RUN=false, then:
 npm run start -- run
 ```
+
+Wallet needs ~0.012 ETH on Ethereum mainnet. `NUM_WALLETS` / `WALLET_START_INDEX` / `MNEMONIC` are ignored in this mode.
+
+### Mode B: HD wallet fleet (multi-wallet)
+
+For multi-wallet farming. Uses BIP-44 derivation so one seed runs N children.
+
+```sh
+npm install
+npm run start -- init --words 12 --count 5     # generate fresh mnemonic
+cp .env.example .env
+# edit .env:
+#   MNEMONIC="word1 word2 ..."
+#   NUM_WALLETS=5                   ← number of children to mine with
+#   FUNDER_FROM_MNEMONIC=true       ← child[0] is funder
+#   RPC_URL=...
+#   DRY_RUN=true
+npm run start -- status
+npm run start -- run                # dry-run first
+# flip DRY_RUN=false:
+npm run start -- run
+```
+
+> If both `PRIVATE_KEY` and `MNEMONIC` are set, `PRIVATE_KEY` wins.
 
 Add `--sweep --to 0xCollector` to the `run` command to also transfer the minted $ROT out of each child after minting.
 
@@ -124,6 +144,7 @@ Once the 10 slots are minted, you may want to revert the EOA back to a normal ad
 ```
 src/
   config.ts        lazy env validation with safe defaults
+  wallets.ts       resolve account from PRIVATE_KEY or mnemonic
   abi.ts           ERC20 + token-specific reads (no mint — relayer-gated)
   chain.ts         viem public/wallet clients (fallback RPC)
   hd.ts            BIP-39/32/44 derivation

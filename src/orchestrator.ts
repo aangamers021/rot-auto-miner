@@ -1,8 +1,8 @@
 import { formatEther, parseEther, type Address } from 'viem';
 import { getConfig } from './config.js';
-import { deriveChildren } from './hd.js';
 import { publicClient } from './chain.js';
-import { resolveFunderAccount, fundChild } from './funder.js';
+import { fundChild } from './funder.js';
+import { resolveChildren, resolveFunderAccount, isPrivateKeyMode } from './wallets.js';
 import { activate7702 } from './activator.js';
 import { mineWallet } from './miner.js';
 import { sweepRot } from './sweeper.js';
@@ -32,17 +32,14 @@ export async function runPipeline(opts: RunOptions): Promise<void> {
   log(`token           : ${getConfig().tokenAddress}`);
   log(`delegate        : ${getConfig().delegateAddress}`);
   log(`mcp             : ${getConfig().mcpUrl}`);
+  log(`mode            : ${isPrivateKeyMode() ? 'single-wallet (PRIVATE_KEY)' : `hd-multi (${getConfig().numWallets} wallets from index ${getConfig().walletStartIndex})`}`);
   log(`funder          : ${funder.address}  (${formatEther(funderBalance)} ETH)`);
-  log(`num wallets     : ${getConfig().numWallets} (start index ${getConfig().walletStartIndex})`);
   log(`dry run         : ${getConfig().dryRun}`);
   log(`phases          : ${opts.phases.join(', ')}`);
   log(`global supply   : ${supply.remaining}/${supply.max} slots remaining`);
   log('');
 
-  const children = deriveChildren(getConfig().mnemonic, {
-    count: getConfig().numWallets,
-    startIndex: getConfig().walletStartIndex,
-  });
+  const children = resolveChildren();
 
   const wantPerChildWei = parseEther(getConfig().ethPerChild);
   const maxSpendWei = parseEther(getConfig().maxFunderSpendEth);
@@ -125,10 +122,7 @@ export async function runPipeline(opts: RunOptions): Promise<void> {
 }
 
 export async function showStatus(): Promise<void> {
-  const children = deriveChildren(getConfig().mnemonic, {
-    count: getConfig().numWallets,
-    startIndex: getConfig().walletStartIndex,
-  });
+  const children = resolveChildren();
   const supply = await getSupply();
   const funder = resolveFunderAccount();
   const funderBalance = await publicClient().getBalance({ address: funder.address as Address });
