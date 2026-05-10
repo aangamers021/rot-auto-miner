@@ -96,14 +96,26 @@ npm run start -- run --sweep --to 0x... # everything in one go
 
 ### Mine modes
 
-**Serial (default)** — one `batch_mint` at a time. If the brainrot relayer times out (`MCP_TIMEOUT_SEC`, default 180s), the miner reads `mintsOf()` on-chain to reconcile: if slots landed anyway, it continues; if nothing landed, it backs off and retries up to 5 times.
+**Serial (default)** — one `batch_mint` at a time. After the relayer responds with a tx hash, the miner **waits for the on-chain receipt** (up to 5 min) before reporting success. The brainrot relayer uses a private mempool (Blink Protect), so tx are not visible on public nodes but should land within a few blocks. If the MCP call times out (`MCP_TIMEOUT_SEC`, default 180s), the miner reads `mintsOf()` on-chain to reconcile: landed → continue, nothing → back off and retry up to 5 times.
 
-**Spam (`--spam`)** — fires 5 parallel `batch_mint` requests with *different* counts (10, 9, 8, 7, 6…) to bypass the relayer's 60s idempotency cache. Safe by construction:
+**Spam (`--spam`)** — fires 5 parallel `batch_mint` requests with *different* counts (10, 9, 8, 7, 6…) to bypass the relayer's 60s idempotency cache. Then polls on-chain every 5 seconds for up to 5 minutes. Safe by construction:
 - Contract caps the wallet at 10 slots **lifetime** — can't overmint.
 - Contract debits `FEE_WEI` from the caller per mint — can't mint more than balance allows.
 - Relayer per-caller queue serializes to at most 1 in-flight tx.
 
 Worst case: one request wins the race, ≤10 slots minted, others revert. No double-mint possible.
+
+### Tx not landing?
+
+If the miner reports "no slots landed yet", the tx hash returned by the relayer may still be pending in the Blink Protect private mempool. This is normal behavior of the brainrot relayer. To verify:
+
+```sh
+npm run start -- status           # check on-chain mintsOf after a few minutes
+# or check the tx hash directly on etherscan
+# https://etherscan.io/tx/0xYourTxHash
+```
+
+If after 30+ minutes the tx is still pending AND on-chain state hasn't changed, the relayer dropped it (likely due to gas pricing). Just re-run `mine`; the idempotency cache expires after 60s so a fresh submit will succeed.
 
 ---
 
